@@ -2,24 +2,9 @@
 build/
 output/
 *.o
-*.ko
-*.mod
-*.mod.c
-*.cmd
-.tmp_versions/
-modules.order
-Module.symvers
-
-# Downloaded sources
-*.tar.xz
-*.tar.bz2
-*.tar.gz
-*.tgz
-
-# Disk images
+*.bin
+*.elf
 *.img
-*.iso
-*.raw
 
 # Editor files
 *.swp
@@ -37,8 +22,3 @@ desktop.ini
 
 # Log files
 *.log
-logs/
-
-# Temporary files
-tmp/
-temp/

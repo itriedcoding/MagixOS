@@ -1,227 +1,217 @@
 # MagixOS
 
-A custom Linux distribution built entirely from source. MagixOS is a minimal, educational Linux distribution that compiles the kernel, BusyBox utilities, and GRUB bootloader from source code.
+A complete custom operating system built from scratch in **x86 Assembly** and **C**. Not based on any existing Linux distribution - everything from the bootloader to the shell is written from the ground up.
 
 ## Features
 
-- **Custom Kernel** - Linux kernel compiled from source with optimized configuration
-- **BusyBox Userland** - Lightweight POSIX utilities compiled as a single static binary
-- **GRUB Bootloader** - Full GRUB2 bootloader for BIOS/MBR boot
-- **Initramfs** - Initial ramdisk with device detection and root mounting
-- **System Services** - Network configuration, logging, console setup
-- **QEMU Testing** - Pre-configured test scripts for virtual machine testing
+- **Custom Bootloader** - Stage 1 (MBR, 16-bit) + Stage 2 (32-bit protected mode)
+- **Custom Kernel** - Written in C with Assembly routines
+- **Custom GDT/IDT** - Global Descriptor Table and Interrupt Descriptor Table
+- **Physical Memory Manager** - Bitmap-based page frame allocator
+- **Virtual Memory Manager** - Page table management with identity mapping
+- **Preemptive Scheduler** - Round-robin process scheduling via PIT timer
+- **PS/2 Keyboard Driver** - Full scancode set 1 support with shift
+- **VGA Text Mode** - 80x25 color display with cursor
+- **Serial Port Debug** - COM1 output for kernel debugging
+- **System Call Interface** - INT 0x80 with 12+ syscalls
+- **Custom libc** - String, stdio, stdlib, ctype implementations
+- **VFS Layer** - Virtual filesystem with memory filesystem
+- **Shell** - Interactive command-line with 20+ commands
+- **Userland Utilities** - cat, ls, mkdir, rm, touch, clear, reboot, etc.
 
 ## Quick Start
 
 ### Prerequisites
 
 ```bash
-# Debian/Ubuntu
-sudo apt-get update
-sudo apt-get install -y build-essential flex bison bc libelf-dev libssl-dev \
-    genext2fs dosfstools syslinux xorriso qemu-system-x86 cpio gzip tar \
-    wget curl mtools parted grub-pc-bin grub2-common
+# Ubuntu/Debian
+sudo apt-get install build-essential nasm gcc-multilib qemu-system-x86
 
-# Fedora/RHEL
-sudo dnf groupinstall -y "Development Tools"
-sudo dnf install -y flex bison bc elfutils-libelf-devel openssl-devel \
-    genext2fs dosfstools syslinux xorriso qemu-system-x86 cpio gzip tar \
-    wget curl mtools parted grub2-pc
+# Fedora
+sudo dnf install gcc nasm qemu-system-x86
 
 # Arch Linux
-sudo pacman -S base-devel flex bison bc libelf openssl \
-    dosfstools syslinux xorriso qemu-system-x86 cpio gzip wget curl mtools parted grub
+sudo pacman -S base-devel nasm qemu-system-x86
 ```
 
-### Build Everything
+### Build & Run
 
 ```bash
 # Clone the repository
 git clone https://github.com/itriedcoding/MagixOS.git
 cd MagixOS
 
-# Make build script executable
-chmod +x build.sh
-
-# Build the entire OS (requires root)
-sudo ./build.sh all
-```
-
-### Individual Build Steps
-
-```bash
-# Download sources only
-sudo ./build.sh download
-
-# Build kernel only
-sudo ./build.sh kernel
-
-# Build BusyBox only
-sudo ./build.sh busybox
-
-# Set up root filesystem
-sudo ./build.sh rootfs
-
-# Create initramfs
-sudo ./build.sh initramfs
-
-# Create bootable disk image
-sudo ./build.sh disk
+# Build everything
+make all
 
 # Test in QEMU
-./build.sh test
+make test
+```
+
+### Build Individual Components
+
+```bash
+make boot      # Build bootloader only
+make kernel    # Build kernel only
+make clean     # Clean build artifacts
 ```
 
 ## Project Structure
 
 ```
 MagixOS/
-├── build.sh                    # Main build script
+├── boot/
+│   ├── stage1/boot.asm         # MBR boot sector (16-bit real mode)
+│   └── stage2/stage2.asm       # Stage 2 loader (32-bit protected mode)
+├── kernel/
+│   ├── entry/
+│   │   ├── main.c              # Kernel main entry point
+│   │   └── entry.asm           # Assembly entry point + multiboot
+│   ├── cpu/
+│   │   ├── gdt.c               # Global Descriptor Table
+│   │   ├── gdt_asm.asm         # GDT flush (assembly)
+│   │   ├── idt.c               # Interrupt Descriptor Table
+│   │   ├── isr.asm             # ISR/IRQ stubs (assembly)
+│   │   └── irq.c               # IRQ handler + PIC
+│   ├── drivers/
+│   │   ├── vga.c               # VGA text mode (80x25)
+│   │   ├── keyboard.c          # PS/2 keyboard (scancode set 1)
+│   │   ├── timer.c             # PIT timer (100 Hz)
+│   │   └── serial.c            # Serial port (COM1)
+│   ├── mm/
+│   │   └── mm.c                # PMM (bitmap) + VMM (page tables) + heap
+│   ├── sched/
+│   │   └── sched.c             # Process scheduler (round-robin)
+│   ├── fs/
+│   │   └── vfs.c               # Virtual filesystem
+│   └── syscall/
+│       └── syscall.c           # System calls (INT 0x80)
+├── libc/
+│   ├── string/string.c         # strlen, strcpy, memcpy, memset, etc.
+│   ├── stdio/stdio.c           # printf, puts, fopen, fread, etc.
+│   ├── stdlib/stdlib.c         # malloc, free, rand, atoi, etc.
+│   └── ctype.c                 # isdigit, isalpha, toupper, etc.
+├── userland/
+│   ├── bin/
+│   │   ├── sh.c                # Interactive shell
+│   │   ├── cat.c, ls.c, ...    # File utilities
+│   │   └── clear.c, reboot.c   # System utilities
+│   └── sbin/
+│       └── init.c              # Init process (PID 1)
+├── include/
+│   ├── kernel/                 # Kernel headers
+│   └── libc/                   # Library headers
 ├── config/
-│   ├── kernel.version          # Linux kernel version
-│   ├── busybox.version         # BusyBox version
-│   ├── grub.version            # GRUB version
-│   ├── kernel.config           # Kernel configuration
-│   ├── busybox.config          # BusyBox configuration
-│   └── disk.cfg                # Disk image settings
-├── scripts/
-│   ├── build-kernel.sh         # Kernel compilation
-│   ├── build-busybox.sh        # BusyBox compilation
-│   ├── build-grub.sh           # GRUB compilation
-│   ├── setup-rootfs.sh         # Root filesystem setup
-│   ├── create-initramfs.sh     # Initramfs creation
-│   ├── create-disk-image.sh    # Disk image creation
-│   └── test-qemu.sh            # QEMU testing
-├── overlay/                    # Files copied to rootfs
-│   └── etc/
-│       ├── init.d/             # Init scripts
-│       ├── sysconfig/          # System configuration
-│       ├── passwd              # User database
-│       ├── group               # Group database
-│       └── fstab               # Filesystem table
-├── packages/                   # Additional packages
-└── output/                     # Built images
-    └── magixos-1.0.0.img       # Bootable disk image
+│   └── linker.ld               # Kernel linker script
+├── Makefile                    # Build system
+└── README.md                   # This file
 ```
 
-## Booting
+## Architecture
 
-### Test in QEMU (Recommended)
-
-```bash
-./build.sh test
+```
+┌──────────────────────────────────────────┐
+│            Userland (Ring 3)             │
+│    ┌─────┐ ┌─────┐ ┌─────┐ ┌─────┐     │
+│    │ sh  │ │ cat │ │ ls  │ │ ... │     │
+│    └──┬──┘ └──┬──┘ └──┬──┘ └──┬──┘     │
+│       └───────┴───────┴───────┘         │
+│              INT 0x80                    │
+├──────────────────────────────────────────┤
+│            Kernel (Ring 0)               │
+│  ┌──────────────────────────────────┐    │
+│  │        System Call Interface      │    │
+│  ├──────────────────────────────────┤    │
+│  │  ┌─────┐ ┌──────┐ ┌─────────┐   │    │
+│  │  │ VFS │ │Sched │ │ Memory  │   │    │
+│  │  └─────┘ └──────┘ └─────────┘   │    │
+│  ├──────────────────────────────────┤    │
+│  │  ┌─────┐ ┌──────┐ ┌─────────┐   │    │
+│  │  │ VGA │ │ KBD  │ │  Timer  │   │    │
+│  │  └─────┘ └──────┘ └─────────┘   │    │
+│  ├──────────────────────────────────┤    │
+│  │  ┌─────┐ ┌──────┐ ┌─────────┐   │    │
+│  │  │GDT  │ │ IDT  │ │  PIC    │   │    │
+│  │  └─────┘ └──────┘ └─────────┘   │    │
+│  └──────────────────────────────────┘    │
+├──────────────────────────────────────────┤
+│       Bootloader (Real Mode → PM)        │
+│    Stage 1 (MBR) → Stage 2 → Kernel     │
+└──────────────────────────────────────────┘
 ```
 
-This will present a menu with various boot options:
-- Boot from disk image (recommended)
-- Boot kernel + initramfs directly
-- Boot with serial console (for debugging)
-- Boot with 2GB RAM
-- Boot with UEFI (OVMF)
+## Boot Process
 
-### Write to USB Drive
+1. **BIOS** loads boot sector (512 bytes) to 0x7C00
+2. **Stage 1** enables A20, loads Stage 2 from disk, switches to 32-bit
+3. **Stage 2** detects memory (E820), loads kernel, jumps to kernel entry
+4. **Kernel** sets up GDT, IDT, memory manager, drivers, scheduler
+5. **Init** process starts, launches the shell
 
-```bash
-# Identify your USB device (BE CAREFUL!)
-lsblk
+## System Calls
 
-# Write the image (REPLACE /dev/sdX with your actual device!)
-sudo dd if=output/magixos-1.0.0.img of=/dev/sdX bs=4M status=progress && sync
+| Number | Name    | Description              |
+|--------|---------|--------------------------|
+| 0      | read    | Read from file descriptor |
+| 1      | write   | Write to file descriptor  |
+| 2      | open    | Open a file               |
+| 3      | close   | Close a file descriptor   |
+| 10     | unlink  | Remove a file             |
+| 11     | exec    | Execute a program         |
+| 12     | chdir   | Change directory          |
+| 15     | chmod   | Change permissions        |
+| 37     | kill    | Send signal to process    |
+| 45     | sbrk    | Change data segment size  |
+| 88     | reboot  | Reboot the system         |
+
+## Shell Commands
+
 ```
-
-### Boot from USB
-
-1. Insert USB drive
-2. Boot computer from USB (may need to change boot order in BIOS/UEFI)
-3. Select MagixOS from GRUB menu
-
-## Customization
-
-### Kernel Configuration
-
-Edit `config/kernel.config` to customize kernel options:
-
-```bash
-# Interactive kernel configuration
-cd build/linux-6.6.74
-make menuconfig
-cp .config ../../config/kernel.config
+help      - Show available commands
+about     - About MagixOS
+echo      - Echo text to stdout
+clear     - Clear the screen
+ps        - List running processes
+uname     - System information
+free      - Memory usage
+whoami    - Current user
+hostname  - System hostname
+cat       - Display file contents
+ls        - List directory contents
+mkdir     - Create a directory
+rm        - Remove a file
+touch     - Create an empty file
+reboot    - Reboot the system
+shutdown  - Shut down the system
+top       - Process monitor
+dmesg     - Kernel messages
+id        - User/group IDs
+date      - Current date/time
+exit      - Exit the shell
 ```
-
-### BusyBox Configuration
-
-Edit `config/busybox.config` to add/remove utilities:
-
-```bash
-# Interactive BusyBox configuration
-cd build/busybox-1.36.1
-make menuconfig
-cp .config ../../config/busybox.config
-```
-
-### Adding Packages
-
-Place additional source packages in `packages/` and create build scripts in `scripts/`.
-
-### Root Filesystem Overlay
-
-Files in `overlay/` are copied directly to the root filesystem. Add configuration files, scripts, or other files here.
-
-## Disk Image Details
-
-- **Image Format**: MBR partition table
-- **Partition 1**: Boot partition (ext4, 256MB)
-- **Partition 2**: Root partition (ext4, remaining space)
-- **Bootloader**: GRUB2 (BIOS/MBR)
-- **Default Size**: 2GB (configurable in `config/disk.cfg`)
-
-## Network Configuration
-
-Edit `overlay/etc/sysconfig/network`:
-
-```bash
-# Static IP
-USE_DHCP="no"
-IPADDR="192.168.1.100"
-NETMASK="255.255.255.0"
-GATEWAY="192.168.1.1"
-
-# Or DHCP
-USE_DHCP="yes"
-```
-
-## Troubleshooting
-
-### Build Fails
-
-- Ensure you're running as root: `sudo ./build.sh all`
-- Check all dependencies are installed
-- Verify you have enough disk space (5GB+ recommended)
-
-### Boot Fails
-
-- Test with serial console: `./build.sh test` then option 3
-- Check QEMU output for error messages
-- Verify kernel and initramfs were built correctly
-
-### No Network
-
-- Check `ifconfig` output
-- Verify `USE_DHCP` setting in `/etc/sysconfig/network`
-- Try manual configuration: `ifconfig eth0 10.0.2.15 netmask 255.255.255.0 up`
 
 ## Version History
 
 - **v1.0.0** - Initial release
-  - Linux kernel 6.6.74
-  - BusyBox 1.36.1
-  - GRUB 2.12
-  - Full QEMU test suite
+  - Custom bootloader (Stage 1 + Stage 2)
+  - Custom kernel with GDT, IDT, IRQ
+  - Physical memory manager (bitmap allocator)
+  - Virtual memory manager (page tables)
+  - Preemptive round-robin scheduler
+  - PS/2 keyboard driver
+  - VGA text mode driver
+  - Serial port debug output
+  - PIT timer at 100 Hz
+  - System call interface (INT 0x80)
+  - Custom libc (string, stdio, stdlib, ctype)
+  - VFS layer with memory filesystem
+  - Interactive shell with 20+ commands
+  - Userland utilities (cat, ls, mkdir, rm, etc.)
 
 ## License
 
-This project is open source. See [LICENSE](LICENSE) for details.
+MIT License - See [LICENSE](LICENSE) for details.
 
 ## Author
 
-Built with care by [itriedcoding](https://github.com/itriedcoding)
+Built from scratch by [itriedcoding](https://github.com/itriedcoding)
