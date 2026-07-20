@@ -1,0 +1,56 @@
+#!/bin/sh
+#
+# MagixOS Network Configuration Script
+#
+
+IFACE="${IFACE:-eth0}"
+IPADDR="${IPADDR:-10.0.2.15}"
+NETMASK="${NETMASK:-255.255.255.0}"
+GATEWAY="${GATEWAY:-10.0.2.2}"
+BROADCAST="${BROADCAST:-10.0.2.255}"
+USE_DHCP="${USE_DHCP:-yes}"
+
+start() {
+    echo "Starting network on $IFACE..."
+
+    # Bring up loopback
+    ifconfig lo 127.0.0.1 netmask 255.0.0.0 up
+
+    if [ "$USE_DHCP" = "yes" ]; then
+        echo "  Using DHCP..."
+        if [ -x /sbin/udhcpc ]; then
+            /sbin/udhcpc -i "$IFACE" -b -q
+        elif [ -x /sbin/dhclient ]; then
+            /sbin/dhclient "$IFACE"
+        else
+            echo "  No DHCP client found, using static config"
+            ifconfig "$IFACE" "$IPADDR" netmask "$NETMASK" broadcast "$BROADCAST" up
+            route add default gw "$GATEWAY"
+        fi
+    else
+        echo "  Using static configuration..."
+        ifconfig "$IFACE" "$IPADDR" netmask "$NETMASK" broadcast "$BROADCAST" up
+        route add default gw "$GATEWAY"
+    fi
+
+    echo "Network started on $IFACE"
+}
+
+stop() {
+    echo "Stopping network on $IFACE..."
+    ifconfig "$IFACE" down
+    echo "Network stopped."
+}
+
+restart() {
+    stop
+    sleep 1
+    start
+}
+
+case "$1" in
+    start)   start ;;
+    stop)    stop ;;
+    restart) restart ;;
+    *)       echo "Usage: $0 {start|stop|restart}" ;;
+esac

@@ -1,0 +1,44 @@
+# Build artifacts
+build/
+output/
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+.tmp_versions/
+modules.order
+Module.symvers
+
+# Downloaded sources
+*.tar.xz
+*.tar.bz2
+*.tar.gz
+*.tgz
+
+# Disk images
+*.img
+*.iso
+*.raw
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Log files
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/

@@ -1,0 +1,85 @@
+#!/bin/sh
+#
+# MagixOS Init Script - rcS
+# System initialization script
+#
+
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
+echo ""
+echo "============================================"
+echo "  MagixOS v1.0.0 - System Initialization"
+echo "============================================"
+echo ""
+
+# Mount virtual filesystems
+echo "[init] Mounting virtual filesystems..."
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs tmpfs /tmp
+mount -t tmpfs tmpfs /run
+mount -t devpts devpts /dev/pts
+
+# Create runtime directories
+mkdir -p /run/lock /run/shm
+
+# Set hostname
+echo "[init] Setting hostname..."
+hostname magixos
+
+# Load kernel modules
+echo "[init] Loading kernel modules..."
+for mod in /etc/modules.d/*; do
+    if [ -f "$mod" ]; then
+        modprobe "$(cat $mod)" 2>/dev/null
+    fi
+done
+
+# Setup console
+echo "[init] Configuring console..."
+if [ -x /sbin/setfont ]; then
+    /sbin/setfont default8x16 2>/dev/null
+fi
+
+# Start system logger
+echo "[init] Starting syslog..."
+if [ -x /sbin/syslogd ]; then
+    /sbin/syslogd -n -O /var/log/messages &
+    /sbin/klogd -n &
+fi
+
+# Configure network
+echo "[init] Configuring network..."
+if [ -f /etc/sysconfig/network ]; then
+    . /etc/sysconfig/network
+fi
+
+if [ -x /etc/init.d/network ]; then
+    /etc/init.d/network start
+fi
+
+# Mount filesystems from fstab
+echo "[init] Mounting filesystems..."
+if [ -f /etc/fstab ]; then
+    mount -a 2>/dev/null
+fi
+
+# Start system services
+echo "[init] Starting services..."
+for script in /etc/init.d/S[0-9][0-9]*; do
+    if [ -x "$script" ]; then
+        echo "  Starting $(basename $script)..."
+        "$script" start
+    fi
+done
+
+echo ""
+echo "============================================"
+echo "  MagixOS Ready!"
+echo "============================================"
+echo ""
+echo "  Login with: root (no password)"
+echo "  Shell: /bin/sh"
+echo ""
